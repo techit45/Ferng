@@ -1,0 +1,14 @@
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+python-socketio>=5.10.0
+aiohttp>=3.9.0
+opencv-python>=4.5.0
+numpy>=1.21.0
+Pillow>=10.0.0
+python-multipart>=0.0.6
+requests>=2.31.0
+kagglehub>=0.4.0
+pandas>=2.0.0,<3.0.0
+ultralytics>=8.0.0
+# RPi.GPIO>=0.7.0  # Only needed on Raspberry Pi, skip on Mac/PC
+# onnxruntime>=1.16.0  # Not available for ARM + Python 3.13, install manually: pip install onnxruntime-genai

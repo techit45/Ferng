@@ -1,0 +1,1935 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Smart Oral Scan - AI Medical System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <style>
+        :root {
+            --primary: #2563eb;       
+            --primary-hover: #1d4ed8; 
+            --primary-light: #eff6ff; 
+            --primary-text: #2563eb;  
+        }
+
+        html, body {
+            height: 100vh; 
+            width: 100vw;  
+            overflow: hidden; 
+            font-family: 'Sarabun', 'Inter', sans-serif;
+            touch-action: manipulation;
+            -webkit-user-select: none;
+            user-select: none;
+            background-color: #f8fafc;
+            margin: 0;
+            padding: 0;
+            overscroll-behavior: none;
+        }
+
+        .bg-theme-primary { background-color: var(--primary) !important; }
+        .text-theme-primary { color: var(--primary-text) !important; }
+        .border-theme-primary { border-color: var(--primary) !important; }
+
+        .fade-in { animation: fadeIn 0.6s ease-out forwards; }
+        .slide-in-right { animation: slideInRight 0.5s ease-out forwards; }
+        .float { animation: float 6s ease-in-out infinite; }
+        
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideInRight { from { transform: translateX(20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-20px); }
+            100% { transform: translateY(0px); }
+        }
+
+        .pulse-ring {
+            position: relative;
+        }
+        .pulse-ring::before {
+            content: '';
+            position: absolute;
+            left: 0; top: 0; right: 0; bottom: 0;
+            border-radius: 9999px;
+            background-color: rgba(255, 255, 255, 0.3);
+            z-index: -1;
+            animation: pulse-ring-anim 2s infinite;
+        }
+        @keyframes pulse-ring-anim {
+            0% { transform: scale(1); opacity: 0.8; }
+            100% { transform: scale(1.5); opacity: 0; }
+        }
+
+        .custom-scroll { overflow-y: auto; scrollbar-width: thin; }
+        .custom-scroll::-webkit-scrollbar { width: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+
+        .form-input {
+            width: 100%;
+            padding: 0.75rem;
+            border-radius: 0.75rem;
+            border: 2px solid #e2e8f0;
+            background-color: #fff;
+            font-size: 1rem;
+            transition: all 0.2s;
+        }
+        .form-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px var(--primary-light);
+        }
+        .age-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            background: #e2e8f0;
+            outline: none;
+            cursor: pointer;
+        }
+        .age-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: var(--primary);
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(37,99,235,0.4);
+            transition: transform 0.15s;
+        }
+        .age-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+        .age-slider::-moz-range-thumb {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: var(--primary);
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 8px rgba(37,99,235,0.4);
+        }
+        
+        .step-dot {
+            width: 2.5rem; height: 2.5rem;
+            border-radius: 9999px;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: bold; font-size: 1.1rem;
+            transition: all 0.3s;
+        }
+        .step-line {
+            flex: 1; height: 3px; background: #e2e8f0;
+            margin: 0 0.5rem; transition: all 0.3s;
+        }
+        .step-active .step-dot { background: var(--primary); color: white; box-shadow: 0 0 0 4px var(--primary-light); }
+        .step-completed .step-dot { background: #10b981; color: white; }
+        .step-completed + .step-line, .step-active + .step-line { background: #10b981; }
+
+        /* UV Control Button Styles */
+        .uv-btn-off {
+            background: linear-gradient(135deg, #64748b 0%, #475569 100%);
+            color: white;
+            border: 2px solid transparent;
+        }
+        .uv-btn-off:hover {
+            background: linear-gradient(135deg, #475569 0%, #334155 100%);
+        }
+        .uv-btn-on {
+            background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+            color: white;
+            border: 2px solid #fcd34d;
+            animation: uv-pulse 2s ease-in-out infinite;
+        }
+        .uv-btn-on:hover {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+        }
+        @keyframes uv-pulse {
+            0%, 100% { box-shadow: 0 0 20px rgba(251, 191, 36, 0.5); }
+            50% { box-shadow: 0 0 40px rgba(251, 191, 36, 0.8), 0 0 60px rgba(251, 191, 36, 0.4); }
+        }
+
+        .img-slot {
+            aspect-ratio: 16/9;
+            border-radius: 1rem;
+            overflow: hidden;
+            position: relative;
+            background: #f1f5f9;
+            border: 2px dashed #cbd5e1;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .img-slot:active { transform: scale(0.98); }
+        .img-slot.filled { border-style: solid; border-color: var(--primary); }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <div id="app-container" class="h-full w-full flex flex-col relative overflow-hidden bg-slate-50">
+        
+        <header id="main-header" class="hidden px-6 pt-4 pb-2 shrink-0 z-20">
+            <div class="max-w-5xl mx-auto">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-2" onclick="app.goToStep(0)" style="cursor: pointer;">
+                        <div class="w-8 h-8 bg-theme-primary rounded-lg flex items-center justify-center text-white shadow-md">
+                            <i class="ph ph-first-aid-kit text-lg"></i>
+                        </div>
+                        <span class="font-bold text-xl text-slate-800">Smart<span class="text-theme-primary">Scan</span></span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <!-- WebSocket Connection Indicator -->
+                        <div id="ws-connection-indicator" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-400 text-xs font-semibold">
+                            <div class="w-2 h-2 rounded-full bg-slate-400"></div>
+                            <span>กำลังเชื่อมต่อ...</span>
+                        </div>
+
+                        <!-- UV Sterilization Control Button -->
+                        <button
+                            id="uv-control-btn"
+                            onclick="toggleUV()"
+                            class="uv-btn-off flex items-center gap-2 px-4 py-2 rounded-xl font-semibold transition-all shadow-md hover:shadow-lg"
+                            title="ควบคุมไฟ UV ฆ่าเชื้อ">
+                            <i class="ph ph-sun text-xl"></i>
+                            <span class="text-sm">UV: <span id="uv-status-text">OFF</span></span>
+                        </button>
+
+                        <!-- Language Toggle Button -->
+                        <button id="lang-toggle-btn" onclick="toggleLanguage()" class="text-slate-400 hover:text-blue-500 transition px-3 py-2 hover:bg-blue-50 rounded-xl text-sm font-bold border border-slate-200" title="เปลี่ยนภาษา / Change Language">
+                            <span id="lang-indicator">TH</span>
+                        </button>
+
+                        <button onclick="toggleFullscreen()" class="text-slate-400 hover:text-blue-500 transition p-2 hover:bg-blue-50 rounded-xl" title="เต็มจอ">
+                            <i id="fullscreen-icon" class="ph ph-arrows-out text-2xl"></i>
+                        </button>
+                        <button onclick="app.openSettings()" class="text-slate-400 hover:text-blue-500 transition p-2 hover:bg-blue-50 rounded-xl" title="ตั้งค่ากล้อง">
+                            <i class="ph ph-gear text-2xl"></i>
+                        </button>
+                        <button onclick="window.location.reload()" class="text-slate-400 hover:text-red-500 transition p-2 hover:bg-red-50 rounded-xl" title="ปิดโปรแกรม">
+                            <i class="ph ph-x-circle text-2xl"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between px-4 pb-2">
+                    <div id="step-indicator-1" class="step-active flex flex-col items-center gap-1 relative">
+                        <div class="step-dot">1</div>
+                        <span class="absolute top-12 text-xs font-bold text-slate-600 whitespace-nowrap">ข้อมูล</span>
+                    </div>
+                    <div class="step-line"></div>
+                    <div id="step-indicator-2" class="flex flex-col items-center gap-1 relative">
+                        <div class="step-dot">2</div>
+                        <span class="absolute top-12 text-xs font-bold text-slate-400 whitespace-nowrap">ถ่ายภาพ</span>
+                    </div>
+                    <div class="step-line"></div>
+                    <div id="step-indicator-3" class="flex flex-col items-center gap-1 relative">
+                        <div class="step-dot">3</div>
+                        <span class="absolute top-12 text-xs font-bold text-slate-400 whitespace-nowrap">วิเคราะห์</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-1 relative w-full h-full overflow-hidden">
+            
+            <div id="step-0-landing" class="absolute inset-0 w-full h-full z-30 bg-gradient-to-b from-slate-900 via-slate-800 to-black overflow-hidden flex items-center justify-center">
+                <div id="three-container" class="absolute inset-0 w-full h-full z-0"></div>
+
+                <!-- Fullscreen button on landing page -->
+                <button onclick="toggleFullscreen()" class="absolute top-6 right-6 z-20 text-white/60 hover:text-white transition p-3 hover:bg-white/10 rounded-xl backdrop-blur pointer-events-auto" title="เต็มจอ (Ctrl+F)">
+                    <i id="fullscreen-icon-landing" class="ph ph-arrows-out text-3xl"></i>
+                </button>
+
+                <div class="relative z-10 text-center text-white px-6 max-w-4xl w-full pointer-events-none">
+                    <div class="mb-8 flex justify-center pointer-events-auto">
+                        <div class="w-24 h-24 bg-white/5 backdrop-blur-md rounded-3xl flex items-center justify-center border border-white/10 shadow-[0_0_60px_rgba(59,130,246,0.3)] float">
+                            <i class="ph ph-scan text-6xl text-blue-400"></i>
+                        </div>
+                    </div>
+
+                    <h1 class="text-6xl md:text-8xl font-black tracking-tighter mb-4 drop-shadow-2xl fade-in" style="font-family: 'Inter', sans-serif;">
+                        Smart <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-cyan-300">Oral Scan</span>
+                    </h1>
+                    <p class="text-xl md:text-2xl text-blue-200 mb-12 font-light tracking-widest fade-in" style="animation-delay: 0.2s;">
+                        SYSTEM READY • AI DIAGNOSTICS V2.4
+                    </p>
+
+                    <div class="flex justify-center fade-in pointer-events-auto" style="animation-delay: 0.4s;">
+                        <button onclick="app.goToStep(1)" class="group relative flex items-center gap-4 bg-blue-600/90 hover:bg-blue-500 text-white px-12 py-6 rounded-full text-2xl font-bold transition-all duration-300 pulse-ring shadow-[0_0_40px_rgba(37,99,235,0.6)] backdrop-blur-sm border border-blue-400/30">
+                            <i class="ph ph-power text-3xl group-hover:rotate-90 transition-transform duration-500"></i>
+                            <span>START SCANNING</span>
+                            <div class="absolute inset-0 rounded-full border border-white/20 scale-110 opacity-0 group-hover:opacity-100 group-hover:scale-100 transition-all duration-500"></div>
+                        </button>
+                    </div>
+
+                    <div class="absolute bottom-[-150px] md:bottom-[-200px] left-0 w-full text-center text-blue-500/30 text-[10px] font-mono fade-in uppercase tracking-[0.5em]" style="animation-delay: 0.6s;">
+                        Raspberry Pi 5 Interface • Medical Grade Analysis
+                    </div>
+                </div>
+            </div>
+
+            <div id="step-1-form" class="hidden absolute inset-0 w-full h-full flex flex-col items-center p-4 overflow-y-auto custom-scroll">
+                <div class="w-full max-w-4xl bg-white p-6 rounded-3xl shadow-sm border border-slate-200 slide-in-right mb-20">
+                    <h2 class="text-xl font-bold mb-4 text-slate-800 border-b border-slate-100 pb-2">กรอกข้อมูลเพื่อประเมินความเสี่ยง</h2>
+                    
+                    <form id="patientForm" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="space-y-4">
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <label class="text-slate-700 font-bold text-sm">อายุ</label>
+                                    <span class="text-2xl font-extrabold text-blue-600" id="age-display">35 <span class="text-base font-semibold text-slate-400">ปี</span></span>
+                                </div>
+                                <input type="range" id="age-slider" class="age-slider" min="1" max="100" value="35"
+                                    oninput="document.getElementById('age-display').innerHTML = this.value + ' <span class=\'text-base font-semibold text-slate-400\'>ปี</span>'">
+                                <div class="flex justify-between text-xs text-slate-400 mt-1 px-1">
+                                    <span>1</span>
+                                    <span>25</span>
+                                    <span>50</span>
+                                    <span>75</span>
+                                    <span>100</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-slate-700 font-bold mb-1 text-sm">เพศ</label>
+                                <select id="gender-select" class="form-input">
+                                    <option value="Male">ชาย</option>
+                                    <option value="Female">หญิง</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="space-y-4">
+                            <h3 class="font-bold text-slate-500 uppercase text-xs tracking-wide">พฤติกรรมเสี่ยง</h3>
+                            
+                            <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl">
+                                <span class="font-semibold text-slate-700 text-sm">สูบบุหรี่ / ยาสูบ</span>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="tobacco-check" class="sr-only peer">
+                                    <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                                </label>
+                            </div>
+
+                            <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl">
+                                <span class="font-semibold text-slate-700 text-sm">ดื่มแอลกอฮอล์</span>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="alcohol-check" class="sr-only peer">
+                                    <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                                </label>
+                            </div>
+
+                            <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl">
+                                <span class="font-semibold text-slate-700 text-sm">เคี้ยวหมาก</span>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="betel-check" class="sr-only peer">
+                                    <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="md:col-span-2 pt-4">
+                            <button type="button" onclick="app.goToStep(2)" class="w-full bg-theme-primary text-white py-3 rounded-2xl text-lg font-bold shadow-lg shadow-blue-200 hover:bg-blue-700 active:scale-95 transition flex items-center justify-center gap-3">
+                                <span>ถัดไป: ถ่ายภาพช่องปาก</span>
+                                <i class="ph ph-arrow-right"></i>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div id="step-2-capture" class="hidden absolute inset-0 w-full h-full flex flex-col p-4 slide-in-right overflow-y-auto custom-scroll">
+                <div class="text-center mb-2 shrink-0">
+                    <h2 class="text-xl font-bold text-slate-800">ถ่ายภาพช่องปาก 4 มุมมอง</h2>
+                    <p class="text-slate-500 text-sm">แตะที่ช่องว่างเพื่อเริ่มถ่ายภาพแต่ละมุม</p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 max-w-2xl mx-auto w-full flex-1 min-h-0 items-center justify-center content-center">
+                    
+                    <div id="slot-0" onclick="openCamera(0)" class="img-slot flex flex-col items-center justify-center group relative">
+                        <img id="preview-0" class="hidden w-full h-full object-cover">
+                        <div class="placeholder flex flex-col items-center text-slate-400 group-hover:text-theme-primary transition">
+                            <i class="ph ph-camera text-4xl mb-1"></i>
+                            <span class="font-bold text-sm">1. หน้าตรง</span>
+                        </div>
+                        <button onclick="event.stopPropagation(); deleteImage(0)" class="hidden delete-btn absolute top-2 right-2 bg-red-500 text-white p-1.5 rounded-full shadow-md z-10"><i class="ph ph-trash"></i></button>
+                    </div>
+
+                    <div id="slot-1" onclick="openCamera(1)" class="img-slot flex flex-col items-center justify-center group relative">
+                        <img id="preview-1" class="hidden w-full h-full object-cover">
+                        <div class="placeholder flex flex-col items-center text-slate-400 group-hover:text-theme-primary transition">
+                            <i class="ph ph-arrow-left text-4xl mb-1"></i>
+                            <span class="font-bold text-sm">2. แก้มซ้าย</span>
+                        </div>
+                        <button onclick="event.stopPropagation(); deleteImage(1)" class="hidden delete-btn absolute top-2 right-2 bg-red-500 text-white p-1.5 rounded-full shadow-md z-10"><i class="ph ph-trash"></i></button>
+                    </div>
+
+                    <div id="slot-2" onclick="openCamera(2)" class="img-slot flex flex-col items-center justify-center group relative">
+                        <img id="preview-2" class="hidden w-full h-full object-cover">
+                        <div class="placeholder flex flex-col items-center text-slate-400 group-hover:text-theme-primary transition">
+                            <i class="ph ph-arrow-right text-4xl mb-1"></i>
+                            <span class="font-bold text-sm">3. แก้มขวา</span>
+                        </div>
+                        <button onclick="event.stopPropagation(); deleteImage(2)" class="hidden delete-btn absolute top-2 right-2 bg-red-500 text-white p-1.5 rounded-full shadow-md z-10"><i class="ph ph-trash"></i></button>
+                    </div>
+
+                    <div id="slot-3" onclick="openCamera(3)" class="img-slot flex flex-col items-center justify-center group relative">
+                        <img id="preview-3" class="hidden w-full h-full object-cover">
+                        <div class="placeholder flex flex-col items-center text-slate-400 group-hover:text-theme-primary transition">
+                            <i class="ph ph-arrows-out-line-vertical text-4xl mb-1"></i>
+                            <span class="font-bold text-sm">4. เพดาน/ลิ้น</span>
+                        </div>
+                        <button onclick="event.stopPropagation(); deleteImage(3)" class="hidden delete-btn absolute top-2 right-2 bg-red-500 text-white p-1.5 rounded-full shadow-md z-10"><i class="ph ph-trash"></i></button>
+                    </div>
+                </div>
+
+                <div class="mt-2 pb-16 flex justify-between max-w-4xl mx-auto w-full shrink-0">
+                    <button onclick="app.goToStep(1)" class="text-slate-500 font-bold px-4 py-3 rounded-xl hover:bg-slate-100">ย้อนกลับ</button>
+                    <button id="analyze-btn" onclick="startAnalysis()" disabled class="bg-slate-300 text-white px-8 py-3 rounded-2xl text-lg font-bold transition flex items-center gap-2 disabled:cursor-not-allowed">
+                        <i class="ph ph-brain"></i>
+                        วิเคราะห์ผล AI
+                    </button>
+                </div>
+            </div>
+
+            <div id="step-3-loading" class="hidden absolute inset-0 w-full h-full bg-white z-50 flex flex-col items-center justify-center">
+                <div class="relative w-48 h-48">
+                    <div class="absolute inset-0 border-4 border-slate-100 rounded-full"></div>
+                    <div class="absolute inset-0 border-4 border-t-blue-500 rounded-full animate-spin"></div>
+                    <div class="absolute inset-0 flex items-center justify-center">
+                        <i class="ph ph-brain text-5xl text-blue-500 animate-pulse"></i>
+                    </div>
+                </div>
+                <h2 class="text-2xl font-bold text-slate-800 mt-6 mb-2">กำลังวิเคราะห์ข้อมูล</h2>
+                <p class="text-slate-500">AI กำลังประมวลผลภาพทั้ง 4 มุมมอง...</p>
+            </div>
+
+            <div id="step-4-results" class="hidden absolute inset-0 w-full h-full bg-slate-50 overflow-y-auto custom-scroll p-4 pb-24">
+                <div class="max-w-5xl mx-auto bg-white rounded-3xl p-6 shadow-sm border border-slate-200 mb-4 flex flex-col md:flex-row gap-6 items-center">
+                    <div class="flex-1">
+                        <div class="inline-flex items-center gap-2 px-2 py-1 rounded-full bg-blue-50 text-blue-600 text-xs font-bold mb-2">
+                            <i class="ph ph-check-circle"></i> วิเคราะห์เสร็จสิ้น
+                        </div>
+                        <h2 class="text-3xl font-bold text-slate-900 mb-1">ผลการตรวจวิเคราะห์</h2>
+                        <p class="text-slate-500">ผู้ป่วย: <span id="res-patient-name" class="font-semibold text-slate-800">--</span></p>
+                    </div>
+
+                    <!-- AI Detection Controls -->
+                    <div class="flex flex-col gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                        <!-- Toggle Detection -->
+                        <div class="flex items-center justify-between gap-4">
+                            <span class="text-sm font-bold text-slate-700">AI Detection</span>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="ai-detection-toggle" class="sr-only peer" checked onchange="toggleDetections()">
+                                <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                            </label>
+                        </div>
+
+                        <!-- Confidence Slider -->
+                        <div class="flex flex-col gap-1">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold text-slate-500">Confidence</span>
+                                <span id="confidence-value" class="text-xs font-bold text-blue-600">50%</span>
+                            </div>
+                            <input type="range" id="confidence-slider" min="0" max="100" value="50"
+                                class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
+                                oninput="updateConfidenceFilter(this.value)">
+                        </div>
+                    </div>
+
+                    <div class="text-center p-4 bg-slate-50 rounded-2xl border border-slate-100 min-w-[160px]">
+                        <div class="text-xs text-slate-500 uppercase font-bold tracking-wide mb-1">ระดับความเสี่ยง</div>
+                        <div id="res-risk-level" class="text-3xl font-extrabold text-slate-800">--</div>
+                    </div>
+                </div>
+
+                <div class="max-w-5xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+                    <!-- Image 0: Front -->
+                    <div id="res-container-0" onclick="openResultImageViewer(0)" class="relative aspect-video rounded-xl overflow-hidden shadow-sm bg-black cursor-pointer hover:ring-4 hover:ring-blue-400 hover:scale-[1.02] transition-all duration-200">
+                        <img id="res-img-0" class="w-full h-full object-contain">
+                        <canvas id="res-canvas-0" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+                        <div class="absolute bottom-0 left-0 w-full bg-gradient-to-t from-black/80 to-transparent text-white p-2">
+                            <div class="text-xs font-bold">1. หน้าตรง</div>
+                            <div id="res-count-0" class="text-[10px] text-blue-300">พบ 0 จุด</div>
+                        </div>
+                        <div class="absolute top-2 right-2 bg-white/90 text-blue-600 rounded-full p-1.5 opacity-0 group-hover:opacity-100 transition">
+                            <i class="ph ph-magnifying-glass-plus text-lg"></i>
+                        </div>
+                    </div>
+
+                    <!-- Image 1: Left -->
+                    <div id="res-container-1" onclick="openResultImageViewer(1)" class="relative aspect-video rounded-xl overflow-hidden shadow-sm bg-black cursor-pointer hover:ring-4 hover:ring-blue-400 hover:scale-[1.02] transition-all duration-200">
+                        <img id="res-img-1" class="w-full h-full object-contain">
+                        <canvas id="res-canvas-1" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+                        <div class="absolute bottom-0 left-0 w-full bg-gradient-to-t from-black/80 to-transparent text-white p-2">
+                            <div class="text-xs font-bold">2. แก้มซ้าย</div>
+                            <div id="res-count-1" class="text-[10px] text-blue-300">พบ 0 จุด</div>
+                        </div>
+                        <div class="absolute top-2 right-2 bg-white/90 text-blue-600 rounded-full p-1.5 opacity-0 group-hover:opacity-100 transition">
+                            <i class="ph ph-magnifying-glass-plus text-lg"></i>
+                        </div>
+                    </div>
+
+                    <!-- Image 2: Right -->
+                    <div id="res-container-2" onclick="openResultImageViewer(2)" class="relative aspect-video rounded-xl overflow-hidden shadow-sm bg-black cursor-pointer hover:ring-4 hover:ring-blue-400 hover:scale-[1.02] transition-all duration-200">
+                        <img id="res-img-2" class="w-full h-full object-contain">
+                        <canvas id="res-canvas-2" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+                        <div class="absolute bottom-0 left-0 w-full bg-gradient-to-t from-black/80 to-transparent text-white p-2">
+                            <div class="text-xs font-bold">3. แก้มขวา</div>
+                            <div id="res-count-2" class="text-[10px] text-blue-300">พบ 0 จุด</div>
+                        </div>
+                        <div class="absolute top-2 right-2 bg-white/90 text-blue-600 rounded-full p-1.5 opacity-0 group-hover:opacity-100 transition">
+                            <i class="ph ph-magnifying-glass-plus text-lg"></i>
+                        </div>
+                    </div>
+
+                    <!-- Image 3: Palate -->
+                    <div id="res-container-3" onclick="openResultImageViewer(3)" class="relative aspect-video rounded-xl overflow-hidden shadow-sm bg-black cursor-pointer hover:ring-4 hover:ring-blue-400 hover:scale-[1.02] transition-all duration-200">
+                        <img id="res-img-3" class="w-full h-full object-contain">
+                        <canvas id="res-canvas-3" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+                        <div class="absolute bottom-0 left-0 w-full bg-gradient-to-t from-black/80 to-transparent text-white p-2">
+                            <div class="text-xs font-bold">4. เพดาน/ลิ้น</div>
+                            <div id="res-count-3" class="text-[10px] text-blue-300">พบ 0 จุด</div>
+                        </div>
+                        <div class="absolute top-2 right-2 bg-white/90 text-blue-600 rounded-full p-1.5 opacity-0 group-hover:opacity-100 transition">
+                            <i class="ph ph-magnifying-glass-plus text-lg"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-4 pb-4">
+                    <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
+                        <h3 class="font-bold text-lg mb-3 flex items-center gap-2"><i class="ph ph-chart-pie-slice text-blue-500"></i> รายละเอียดการวิเคราะห์</h3>
+                        <div class="space-y-3">
+                            <div>
+                                <div class="flex justify-between mb-1 text-sm font-semibold text-slate-600">
+                                    <span>โอกาสพบรอยโรค</span>
+                                    <span id="res-prob">0%</span>
+                                </div>
+                                <div class="h-2 bg-slate-100 rounded-full overflow-hidden"><div id="bar-prob" class="h-full bg-blue-500 w-0"></div></div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between mb-1 text-sm font-semibold text-slate-600">
+                                    <span>ความผิดปกติของเนื้อเยื่อ</span>
+                                    <span id="res-irreg">0%</span>
+                                </div>
+                                <div class="h-2 bg-slate-100 rounded-full overflow-hidden"><div id="bar-irreg" class="h-full bg-purple-500 w-0"></div></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-blue-50 p-6 rounded-3xl border border-blue-100 relative overflow-hidden">
+                        <i class="ph ph-robot absolute top-4 right-4 text-7xl text-blue-100 -z-0"></i>
+                        <h3 class="font-bold text-lg mb-3 text-blue-900 relative z-10">คำแนะนำจาก AI</h3>
+                        <p id="res-assessment" class="text-blue-800 leading-relaxed font-medium relative z-10 text-base">--</p>
+                    </div>
+                </div>
+
+                <!-- LLM Vision Result Panel -->
+                <div id="llm-vision-panel" class="hidden max-w-5xl mx-auto mb-4 bg-gradient-to-br from-indigo-50 to-purple-50 border border-indigo-200 rounded-3xl shadow-sm overflow-hidden">
+                    <div class="bg-gradient-to-r from-indigo-600 to-purple-600 px-6 py-4 flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <i class="ph ph-brain text-white text-2xl"></i>
+                            <div>
+                                <h3 class="font-bold text-white text-lg">ผลวิเคราะห์จาก GPT-4o Vision</h3>
+                                <p id="llm-model-used" class="text-indigo-200 text-xs">openai/gpt-4o</p>
+                            </div>
+                        </div>
+                        <button onclick="document.getElementById('llm-vision-panel').classList.add('hidden')" class="text-white/70 hover:text-white transition">
+                            <i class="ph ph-x text-xl"></i>
+                        </button>
+                    </div>
+                    <div id="llm-vision-loading" class="hidden px-6 py-8 text-center">
+                        <div class="inline-flex items-center gap-3 text-indigo-700">
+                            <svg class="animate-spin h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            </svg>
+                            <span class="font-semibold" id="llm-loading-text">กำลังวิเคราะห์ภาพด้วย AI...</span>
+                        </div>
+                    </div>
+                    <div id="llm-vision-content" class="px-6 py-4 prose prose-sm max-w-none text-slate-700 leading-relaxed hidden">
+                    </div>
+                </div>
+
+                <div class="fixed bottom-0 left-0 w-full bg-white/95 backdrop-blur border-t border-slate-200 p-3 flex justify-center gap-4 z-40 shadow-[0_-5px_20px_rgba(0,0,0,0.05)]">
+                    <button onclick="app.goToStep(0)" class="bg-slate-100 text-slate-700 px-6 py-3 rounded-xl font-bold hover:bg-slate-200">หน้าแรก</button>
+                    <button onclick="analyzeLLMVision()" id="llm-vision-btn" class="bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-6 py-3 rounded-xl font-bold hover:from-indigo-700 hover:to-purple-700 flex items-center gap-2 shadow-md">
+                        <i class="ph ph-brain"></i>
+                        <span>วิเคราะห์ด้วย GPT-4o Vision</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="camera-modal" class="hidden fixed inset-0 bg-black z-[100] flex flex-col overflow-hidden">
+                <!-- Camera Feed Area - takes remaining space after controls -->
+                <div class="flex-1 relative bg-black flex items-center justify-center overflow-hidden" style="max-height: calc(100vh - 140px);">
+                    <img id="webcam-feed" class="max-w-full max-h-full object-contain" />
+
+                    <!-- Overlay guide -->
+                    <div class="absolute inset-0 pointer-events-none flex items-center justify-center">
+                        <div class="w-[70%] h-[60%] max-w-[500px] max-h-[400px] border-4 border-white/40 rounded-3xl border-dashed"></div>
+                    </div>
+
+                    <!-- Angle name label -->
+                    <div class="absolute bottom-4 left-0 right-0 flex justify-center pointer-events-none">
+                        <p class="text-white font-bold text-lg drop-shadow-md bg-black/60 px-4 py-2 rounded-full">
+                            ถ่ายภาพมุม: <span id="camera-angle-name" class="text-blue-400">--</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Control Bar - Fixed at bottom -->
+                <div class="flex-none w-full p-4 flex justify-between items-center bg-black/90 border-t border-white/10" style="height: 140px;">
+                    <button onclick="closeCamera()" class="text-white p-4 rounded-full bg-white/10 backdrop-blur hover:bg-white/20 transition" title="ปิดกล้อง">
+                        <i class="ph ph-x text-3xl"></i>
+                    </button>
+
+                    <button onclick="capture()" class="w-24 h-24 bg-white rounded-full flex items-center justify-center shadow-lg active:scale-95 transition hover:scale-105">
+                        <div class="w-20 h-20 bg-white border-4 border-slate-300 rounded-full flex items-center justify-center">
+                            <div class="w-16 h-16 bg-red-500 rounded-full"></div>
+                        </div>
+                    </button>
+
+                    <button onclick="closeCamera()" class="text-white p-4 rounded-full bg-white/10 backdrop-blur hover:bg-white/20 transition" title="ปิดกล้อง">
+                        <i class="ph ph-arrows-clockwise text-3xl"></i>
+                    </button>
+                </div>
+                </div>
+                <canvas id="capture-canvas" class="hidden"></canvas>
+            </div>
+
+            <!-- Full-Screen Image Viewer Modal -->
+            <div id="image-viewer-modal" class="hidden fixed inset-0 bg-black z-[200] flex flex-col">
+                <!-- Header -->
+                <div class="flex-none bg-black/90 backdrop-blur px-4 py-3 flex flex-wrap items-center justify-between gap-4 border-b border-white/10">
+                    <h3 id="viewer-title" class="text-xl font-bold text-white">ดูภาพแบบขยาย</h3>
+
+                    <!-- Viewer Controls -->
+                    <div class="flex items-center gap-4 flex-wrap">
+                        <!-- AI Detection Toggle -->
+                        <div class="flex items-center gap-2 bg-white/10 rounded-lg px-3 py-2">
+                            <span class="text-white/70 text-sm">AI Detection</span>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="viewer-detection-toggle" class="sr-only peer" checked onchange="toggleViewerDetections()">
+                                <div class="w-10 h-5 bg-white/20 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-500"></div>
+                            </label>
+                        </div>
+
+                        <!-- Confidence Slider -->
+                        <div class="flex items-center gap-2 bg-white/10 rounded-lg px-3 py-2">
+                            <span class="text-white/70 text-sm">Conf:</span>
+                            <input type="range" id="viewer-confidence-slider" min="0" max="100" value="50"
+                                class="w-20 h-1.5 bg-white/30 rounded-lg appearance-none cursor-pointer accent-blue-500"
+                                oninput="updateViewerConfidence(this.value)">
+                            <span id="viewer-confidence-value" class="text-white font-bold text-sm w-10">50%</span>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <button onclick="closeImageViewer()" class="p-2 text-white hover:bg-white/10 rounded-lg transition" title="ปิด">
+                            <i class="ph ph-x text-2xl"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Image Container -->
+                <div class="flex-1 relative overflow-hidden bg-black flex items-center justify-center p-4">
+                    <div class="relative max-w-full max-h-full" style="max-height: calc(100vh - 200px);">
+                        <img id="viewer-image" class="max-w-full max-h-full object-contain rounded-lg" style="max-height: calc(100vh - 220px);" />
+                        <canvas id="viewer-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+                    </div>
+                </div>
+
+                <!-- Footer - Detection Info -->
+                <div class="flex-none bg-black/90 backdrop-blur px-6 py-3 border-t border-white/10">
+                    <div id="viewer-detections-list" class="flex flex-wrap gap-2 max-w-5xl mx-auto justify-center">
+                        <!-- Detections will be inserted here by JavaScript -->
+                    </div>
+                </div>
+            </div>
+
+            <div id="settings-modal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-[150] flex items-center justify-center p-4">
+                <div class="bg-white rounded-3xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+                    <div class="px-8 py-6 border-b border-slate-200 flex justify-between items-center bg-gradient-to-r from-blue-50 to-white">
+                        <div>
+                            <h2 class="text-3xl font-bold text-slate-800 flex items-center gap-3">
+                                <i class="ph ph-gear text-blue-600"></i> ตั้งค่ากล้อง
+                            </h2>
+                            <p class="text-slate-500 mt-1">เลือกและทดสอบกล้องที่ใช้ถ่ายภาพ</p>
+                        </div>
+                        <button onclick="app.closeSettings()" class="w-12 h-12 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition">
+                            <i class="ph ph-x text-2xl"></i>
+                        </button>
+                    </div>
+
+                    <div class="flex-1 overflow-y-auto custom-scroll p-8 space-y-6">
+                        <div class="bg-slate-50 p-6 rounded-2xl border border-slate-200">
+                            <label class="block text-lg font-bold text-slate-700 mb-3 flex items-center gap-2">
+                                <i class="ph ph-video-camera text-blue-600"></i> เลือกกล้อง
+                            </label>
+                            <select id="camera-select" onchange="app.selectCamera()" class="form-input text-lg">
+                                <option value="">กำลังค้นหากล้อง...</option>
+                            </select>
+                            <p class="text-sm text-slate-500 mt-2">กล้องที่เลือก: <span id="selected-camera-name" class="font-bold text-slate-700">ยังไม่ได้เลือก</span></p>
+                        </div>
+
+                        <div class="bg-white rounded-2xl border-2 border-slate-200 overflow-hidden">
+                            <div class="bg-slate-700 px-4 py-3 flex items-center justify-between">
+                                <span class="text-white font-bold flex items-center gap-2">
+                                    <div class="w-3 h-3 bg-red-500 rounded-full animate-pulse"></div>
+                                    Live Preview
+                                </span>
+                                <span id="preview-resolution" class="text-slate-300 text-sm font-mono">--</span>
+                            </div>
+                            <div class="relative aspect-video bg-slate-900">
+                                <video id="settings-preview-feed" class="w-full h-full object-contain" autoplay playsinline muted></video>
+                                <div id="preview-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-slate-400">
+                                    <i class="ph ph-video-camera-slash text-6xl mb-4"></i>
+                                    <p class="text-lg font-semibold">เลือกกล้องเพื่อแสดงภาพ</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="bg-blue-50 p-4 rounded-xl border border-blue-100">
+                                <div class="text-xs text-blue-600 font-bold uppercase mb-1">จำนวนกล้องที่พบ</div>
+                                <div class="text-2xl font-bold text-blue-900" id="camera-count">0</div>
+                            </div>
+                            <div class="bg-green-50 p-4 rounded-xl border border-green-100">
+                                <div class="text-xs text-green-600 font-bold uppercase mb-1">สถานะ</div>
+                                <div class="text-2xl font-bold text-green-900" id="camera-status">ไม่ทำงาน</div>
+                            </div>
+                        </div>
+
+                        <button onclick="app.testCapture()" id="test-capture-btn" disabled class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white py-4 rounded-2xl text-xl font-bold shadow-lg hover:shadow-xl transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-3">
+                            <i class="ph ph-camera text-2xl"></i>
+                            ทดสอบถ่ายภาพ
+                        </button>
+
+                        <div id="test-result" class="hidden bg-green-50 border-2 border-green-200 rounded-2xl p-6">
+                            <div class="flex items-start gap-4">
+                                <i class="ph ph-check-circle text-green-600 text-4xl"></i>
+                                <div class="flex-1">
+                                    <h4 class="font-bold text-green-900 text-lg mb-2">ทดสอบสำเร็จ!</h4>
+                                    <p class="text-green-700">กล้องทำงานปกติ สามารถใช้ถ่ายภาพได้</p>
+                                    <img id="test-image" class="mt-4 rounded-xl border border-green-300 max-w-xs">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="px-8 py-6 border-t border-slate-200 flex justify-end gap-4 bg-slate-50">
+                        <button onclick="app.closeSettings()" class="px-8 py-3 rounded-xl font-bold text-slate-600 hover:bg-slate-200 transition">ยกเลิก</button>
+                        <button onclick="app.saveSettings()" class="px-8 py-3 rounded-xl font-bold bg-blue-600 text-white hover:bg-blue-700 transition shadow-md">บันทึกการตั้งค่า</button>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        const apiKey = "";
+
+        const app = {
+            state: {
+                currentStep: 0,
+                images: [null, null, null, null],
+                currentCameraSlot: -1,
+                stream: null,
+                settingsStream: null,
+                patientData: {},
+                angleNames: ['หน้าตรง (Front)', 'กระพุ้งแก้มซ้าย (Left)', 'กระพุ้งแก้มขวา (Right)', 'เพดานปาก/ลิ้น (Palate)'],
+                availableCameras: [],
+                selectedCameraId: null,
+                ws: null,
+                wsConnected: false,
+                backendCameraActive: false
+            },
+
+            init() {
+                this.enumerateCameras();
+                this.initLanding3D();
+                this.connectWebSocket();
+            },
+
+            connectWebSocket() {
+                const wsUrl = 'ws://localhost:8000/ws';
+                console.log('🔌 Connecting to WebSocket:', wsUrl);
+
+                this.state.ws = new WebSocket(wsUrl);
+
+                this.state.ws.onopen = () => {
+                    console.log('✅ WebSocket connected');
+                    this.state.wsConnected = true;
+                    
+                    // Update connection indicator
+                    const indicator = document.getElementById('ws-connection-indicator');
+                    if (indicator) {
+                        indicator.className = 'flex items-center gap-2 px-3 py-1.5 rounded-lg bg-green-100 text-green-700 text-xs font-semibold';
+                        indicator.innerHTML = '<div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div><span>เชื่อมต่อแล้ว</span>';
+                    }
+                };
+
+                this.state.ws.onmessage = (event) => {
+                    try {
+                        const data = JSON.parse(event.data);
+                        this.handleWebSocketMessage(data);
+                    } catch (error) {
+                        console.error('WebSocket message error:', error);
+                    }
+                };
+
+                this.state.ws.onerror = (error) => {
+                    console.error('❌ WebSocket error:', error);
+                    this.state.wsConnected = false;
+                    
+                    // Update connection indicator
+                    const indicator = document.getElementById('ws-connection-indicator');
+                    if (indicator) {
+                        indicator.className = 'flex items-center gap-2 px-3 py-1.5 rounded-lg bg-red-100 text-red-700 text-xs font-semibold';
+                        indicator.innerHTML = '<div class="w-2 h-2 rounded-full bg-red-500"></div><span>ไม่สามารถเชื่อมต่อ</span>';
+                    }
+                };
+
+                this.state.ws.onclose = () => {
+                    console.log('🔌 WebSocket disconnected');
+                    this.state.wsConnected = false;
+                    
+                    // Update connection indicator
+                    const indicator = document.getElementById('ws-connection-indicator');
+                    if (indicator) {
+                        indicator.className = 'flex items-center gap-2 px-3 py-1.5 rounded-lg bg-yellow-100 text-yellow-700 text-xs font-semibold';
+                        indicator.innerHTML = '<div class="w-2 h-2 rounded-full bg-yellow-500"></div><span>ตัดการเชื่อมต่อ</span>';
+                    }
+                    
+                    // Reconnect after 3 seconds
+                    setTimeout(() => this.connectWebSocket(), 3000);
+                };
+            },
+
+            handleWebSocketMessage(data) {
+                console.log('📨 Received WebSocket message:', data.type || data);
+
+                if (data.type === 'video_frame') {
+                    // Backend sends frame in data.data.frame (nested)
+                    const frame = data.data ? data.data.frame : null;
+
+                    console.log('🎥 Video frame received');
+                    console.log('   - Has frame data:', !!frame);
+                    console.log('   - Frame length:', frame ? frame.length : 0);
+                    console.log('   - Backend camera active:', this.state.backendCameraActive);
+
+                    if (frame && this.state.backendCameraActive) {
+                        const videoEl = document.getElementById('webcam-feed');
+                        console.log('   - Video element found:', !!videoEl);
+
+                        if (videoEl) {
+                            // Add load/error handlers
+                            videoEl.onload = () => {
+                                console.log('   🖼️ Image loaded successfully!');
+                            };
+                            videoEl.onerror = (e) => {
+                                console.error('   ❌ Image load error:', e);
+                            };
+
+                            videoEl.src = 'data:image/jpeg;base64,' + frame;
+                            console.log('   ✅ Image src updated');
+                        }
+                    } else {
+                        console.log('   ⚠️ Not displaying frame (missing data or camera not active)');
+                    }
+                } else if (data.type === 'scan_started') {
+                    console.log('✅ Scan started successfully');
+                } else if (data.type === 'scan_stopped') {
+                    console.log('🛑 Scan stopped');
+                } else if (data.type === 'camera_reconnected') {
+                    console.log('✅ Camera reconnected:', data.data);
+                    alert('✅ กล้องเชื่อมต่อใหม่สำเร็จ!');
+                } else if (data.type === 'uv_status') {
+                    // Handle UV status update from backend
+                    console.log('💡 UV Status update:', data.data);
+                    if (data.data && typeof data.data.uv_active === 'boolean') {
+                        uvState = data.data.uv_active;
+                        updateUVButton(uvState);
+                        console.log(`✅ UV is now ${uvState ? 'ON' : 'OFF'}`);
+                    }
+                } else if (data.type === 'llm_vision_progress') {
+                    const loadingEl = document.getElementById('llm-vision-loading');
+                    const loadingText = document.getElementById('llm-loading-text');
+                    if (loadingEl) loadingEl.classList.remove('hidden');
+                    if (loadingText && data.data && data.data.message) {
+                        loadingText.textContent = data.data.message;
+                    }
+                } else if (data.type === 'llm_vision_result') {
+                    handleLLMVisionResult(data.data);
+                } else if (data.type === 'status') {
+                    console.log('📊 Status:', data);
+                } else if (data.type === 'error') {
+                    console.error('❌ Backend error:', data.message);
+                    alert('Backend Error: ' + data.message);
+                }
+            },
+
+            sendWebSocketCommand(command, payload = {}) {
+                if (!this.state.wsConnected || !this.state.ws) {
+                    console.error('❌ WebSocket not connected');
+                    return false;
+                }
+
+                const message = {
+                    command: command,
+                    ...payload
+                };
+
+                console.log('📤 Sending WebSocket command:', message);
+                this.state.ws.send(JSON.stringify(message));
+                return true;
+            },
+
+            initLanding3D() {
+                const container = document.getElementById('three-container');
+                if (!container) return;
+
+                const scene = new THREE.Scene();
+                scene.fog = new THREE.FogExp2(0x0f172a, 0.002); 
+
+                const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+                camera.position.z = 25;
+
+                const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                container.appendChild(renderer.domElement);
+
+                const coreGeo = new THREE.IcosahedronGeometry(8, 2);
+                const coreMat = new THREE.MeshBasicMaterial({ 
+                    color: 0x60a5fa, 
+                    wireframe: true, 
+                    transparent: true, 
+                    opacity: 0.15 
+                });
+                const coreSphere = new THREE.Mesh(coreGeo, coreMat);
+                scene.add(coreSphere);
+
+                const ringGeo = new THREE.TorusGeometry(14, 0.2, 16, 100);
+                const ringMat = new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.4 });
+                const ring = new THREE.Mesh(ringGeo, ringMat);
+                ring.rotation.x = Math.PI / 2;
+                ring.rotation.y = 0.3;
+                scene.add(ring);
+
+                const particlesGeometry = new THREE.BufferGeometry();
+                const particlesCount = 800;
+                const posArray = new Float32Array(particlesCount * 3);
+
+                for(let i = 0; i < particlesCount * 3; i++) {
+                    posArray[i] = (Math.random() - 0.5) * 60;
+                }
+
+                particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+                const particlesMaterial = new THREE.PointsMaterial({
+                    size: 0.1,
+                    color: 0x93c5fd,
+                    transparent: true,
+                    opacity: 0.8,
+                    blending: THREE.AdditiveBlending
+                });
+                const particlesMesh = new THREE.Points(particlesGeometry, particlesMaterial);
+                scene.add(particlesMesh);
+
+                let mouseX = 0;
+                let mouseY = 0;
+
+                const windowHalfX = window.innerWidth / 2;
+                const windowHalfY = window.innerHeight / 2;
+
+                document.addEventListener('mousemove', (event) => {
+                    mouseX = (event.clientX - windowHalfX);
+                    mouseY = (event.clientY - windowHalfY);
+                });
+
+                window.addEventListener('resize', () => {
+                    camera.aspect = window.innerWidth / window.innerHeight;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(window.innerWidth, window.innerHeight);
+                });
+
+                const animate = () => {
+                    requestAnimationFrame(animate);
+
+                    coreSphere.rotation.y += 0.005;
+                    coreSphere.rotation.x += 0.002;
+                    
+                    ring.rotation.z -= 0.002;
+                    ring.rotation.x += 0.001;
+
+                    particlesMesh.rotation.y = -mouseX * 0.0001;
+                    particlesMesh.rotation.x = -mouseY * 0.0001;
+
+                    camera.position.x += (mouseX * 0.01 - camera.position.x) * 0.05;
+                    camera.position.y += (-mouseY * 0.01 - camera.position.y) * 0.05;
+                    camera.lookAt(scene.position);
+
+                    renderer.render(scene, camera);
+                };
+
+                animate();
+            },
+
+            async enumerateCameras() {
+                try {
+                    const tempStream = await navigator.mediaDevices.getUserMedia({ video: true });
+                    tempStream.getTracks().forEach(track => track.stop());
+
+                    const devices = await navigator.mediaDevices.enumerateDevices();
+                    this.state.availableCameras = devices.filter(device => device.kind === 'videoinput');
+                    
+                    const select = document.getElementById('camera-select');
+                    select.innerHTML = '';
+                    
+                    if (this.state.availableCameras.length === 0) {
+                        select.innerHTML = '<option value="">ไม่พบกล้อง</option>';
+                        document.getElementById('camera-count').innerText = '0';
+                        return;
+                    }
+
+                    this.state.availableCameras.forEach((camera, index) => {
+                        const option = document.createElement('option');
+                        option.value = camera.deviceId;
+                        option.text = camera.label || `กล้อง ${index + 1}`;
+                        select.appendChild(option);
+                    });
+
+                    document.getElementById('camera-count').innerText = this.state.availableCameras.length;
+
+                    const savedCameraId = localStorage.getItem('selectedCameraId');
+                    if (savedCameraId && this.state.availableCameras.find(c => c.deviceId === savedCameraId)) {
+                        this.state.selectedCameraId = savedCameraId;
+                        select.value = savedCameraId;
+                    } else if (this.state.availableCameras.length > 0) {
+                        this.state.selectedCameraId = this.state.availableCameras[0].deviceId;
+                        select.value = this.state.selectedCameraId;
+                    }
+
+                } catch (error) {
+                    console.error('Camera error:', error);
+                    document.getElementById('camera-select').innerHTML = '<option value="">ไม่สามารถเข้าถึงกล้องได้</option>';
+                }
+            },
+
+            async selectCamera() {
+                const select = document.getElementById('camera-select');
+                this.state.selectedCameraId = select.value;
+
+                if (!this.state.selectedCameraId) return;
+
+                const camera = this.state.availableCameras.find(c => c.deviceId === this.state.selectedCameraId);
+                document.getElementById('selected-camera-name').innerText = camera ? camera.label : 'ไม่ทราบชื่อ';
+
+                await this.startSettingsPreview();
+            },
+
+            async startSettingsPreview() {
+                if (this.state.settingsStream) {
+                    this.state.settingsStream.getTracks().forEach(track => track.stop());
+                }
+
+                try {
+                    this.state.settingsStream = await navigator.mediaDevices.getUserMedia({
+                        video: {
+                            deviceId: this.state.selectedCameraId ? { exact: this.state.selectedCameraId } : undefined,
+                            width: { ideal: 1280 },
+                            height: { ideal: 720 }
+                        }
+                    });
+
+                    const video = document.getElementById('settings-preview-feed');
+                    video.srcObject = this.state.settingsStream;
+
+                    document.getElementById('preview-placeholder').classList.add('hidden');
+
+                    const track = this.state.settingsStream.getVideoTracks()[0];
+                    const settings = track.getSettings();
+                    document.getElementById('preview-resolution').innerText = `${settings.width}x${settings.height}`;
+
+                    document.getElementById('camera-status').innerText = 'ทำงานปกติ';
+                    document.getElementById('test-capture-btn').disabled = false;
+
+                } catch (error) {
+                    console.error('Preview error:', error);
+                    alert('ไม่สามารถเริ่มกล้องได้: ' + error.message);
+                    document.getElementById('camera-status').innerText = 'ผิดพลาด';
+                }
+            },
+
+            async testCapture() {
+                const video = document.getElementById('settings-preview-feed');
+                const canvas = document.createElement('canvas');
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                canvas.getContext('2d').drawImage(video, 0, 0);
+
+                const dataUrl = canvas.toDataURL('image/jpeg');
+
+                document.getElementById('test-image').src = dataUrl;
+                document.getElementById('test-result').classList.remove('hidden');
+
+                setTimeout(() => {
+                    document.getElementById('test-result').classList.add('hidden');
+                }, 3000);
+            },
+
+            saveSettings() {
+                if (this.state.selectedCameraId) {
+                    localStorage.setItem('selectedCameraId', this.state.selectedCameraId);
+                    alert('✅ บันทึกการตั้งค่าสำเร็จ!');
+                    this.closeSettings();
+                } else {
+                    alert('⚠️ กรุณาเลือกกล้องก่อน');
+                }
+            },
+
+            openSettings() {
+                document.getElementById('settings-modal').classList.remove('hidden');
+                this.enumerateCameras();
+                
+                if (this.state.selectedCameraId) {
+                    setTimeout(() => this.startSettingsPreview(), 500);
+                }
+            },
+
+            closeSettings() {
+                document.getElementById('settings-modal').classList.add('hidden');
+                
+                if (this.state.settingsStream) {
+                    this.state.settingsStream.getTracks().forEach(track => track.stop());
+                    this.state.settingsStream = null;
+                }
+
+                document.getElementById('preview-placeholder').classList.remove('hidden');
+                document.getElementById('settings-preview-feed').srcObject = null;
+            },
+
+            goToStep(step) {
+                document.getElementById('step-0-landing').classList.add('hidden');
+                document.getElementById('step-1-form').classList.add('hidden');
+                document.getElementById('step-2-capture').classList.add('hidden');
+                document.getElementById('step-3-loading').classList.add('hidden');
+                document.getElementById('step-4-results').classList.add('hidden');
+
+                const header = document.getElementById('main-header');
+                if(step === 0 || step === 3 || step === 4) {
+                    header.classList.add('hidden');
+                } else {
+                    header.classList.remove('hidden');
+                    for(let i=1; i<=3; i++) {
+                        const el = document.getElementById(`step-indicator-${i}`);
+                        el.classList.remove('step-active', 'step-completed');
+                        if(i < step) el.classList.add('step-completed');
+                        if(i === step) el.classList.add('step-active');
+                    }
+                }
+
+                if(step === 0) {
+                    document.getElementById('step-0-landing').classList.remove('hidden');
+                    if (typeof resetAllData === 'function') resetAllData();
+                }
+                if(step === 1) document.getElementById('step-1-form').classList.remove('hidden');
+                if(step === 2) document.getElementById('step-2-capture').classList.remove('hidden');
+                if(step === 3) document.getElementById('step-3-loading').classList.remove('hidden');
+                if(step === 4) document.getElementById('step-4-results').classList.remove('hidden');
+
+                this.state.currentStep = step;
+            },
+
+            async openCamera(slotIndex) {
+                console.log('📷 Opening camera for slot:', slotIndex);
+
+                if(this.state.images[slotIndex]) {
+                    console.log('⚠️ Image already captured for this slot');
+                    return;
+                }
+
+                this.state.currentCameraSlot = slotIndex;
+                document.getElementById('camera-angle-name').innerText = this.state.angleNames[slotIndex];
+                document.getElementById('camera-modal').classList.remove('hidden');
+
+                try {
+                    // Use backend camera via WebSocket
+                    console.log('🔌 WebSocket connected:', this.state.wsConnected);
+
+                    if (!this.state.wsConnected) {
+                        alert('❌ Backend not connected. Please refresh the page.');
+                        this.closeCamera();
+                        return;
+                    }
+
+                    // Start video streaming from backend
+                    this.state.backendCameraActive = true;
+                    console.log('📹 Starting backend camera...');
+                    const success = this.sendWebSocketCommand('START_SCAN');
+
+                    if (!success) {
+                        alert('❌ Failed to start camera');
+                        this.closeCamera();
+                    } else {
+                        console.log('✅ Camera start command sent');
+                    }
+                } catch(err) {
+                    console.error('Camera error:', err);
+                    alert('Camera Error: ' + err.message);
+                    this.closeCamera();
+                }
+            },
+
+            closeCamera() {
+                document.getElementById('camera-modal').classList.add('hidden');
+
+                // Stop backend camera
+                this.state.backendCameraActive = false;
+                if (this.state.wsConnected) {
+                    this.sendWebSocketCommand('STOP_SCAN');
+                }
+
+                // Stop browser camera (if any)
+                if(this.state.stream) {
+                    this.state.stream.getTracks().forEach(t => t.stop());
+                    this.state.stream = null;
+                }
+
+                // Clear video element
+                const videoEl = document.getElementById('webcam-feed');
+                if (videoEl) {
+                    videoEl.src = '';
+                }
+            },
+
+            reconnectCamera() {
+                console.log('🔄 Reconnecting camera...');
+
+                if (!this.state.wsConnected) {
+                    alert('❌ Backend not connected. Please refresh the page.');
+                    return;
+                }
+
+                // Stop current stream first
+                this.state.backendCameraActive = false;
+                this.sendWebSocketCommand('STOP_SCAN');
+
+                // Clear current frame
+                const videoEl = document.getElementById('webcam-feed');
+                if (videoEl) {
+                    videoEl.src = '';
+                }
+
+                // Wait a moment then send reconnect command
+                setTimeout(() => {
+                    console.log('📤 Sending RECONNECT_CAMERA command');
+                    this.sendWebSocketCommand('RECONNECT_CAMERA');
+
+                    // Wait for camera to reconnect, then start streaming
+                    setTimeout(() => {
+                        console.log('📹 Restarting video stream');
+                        this.state.backendCameraActive = true;
+                        this.sendWebSocketCommand('START_SCAN');
+                    }, 2000);
+                }, 500);
+            },
+
+            capture() {
+                const videoEl = document.getElementById('webcam-feed');
+
+                // Check if we have a frame from WebSocket
+                if (!videoEl.src || !videoEl.src.startsWith('data:image')) {
+                    alert('⚠️ No video frame available. Please wait for camera to load.');
+                    return;
+                }
+
+                // Use the current base64 frame as the captured image
+                const dataUrl = videoEl.src;
+
+                const slot = this.state.currentCameraSlot;
+                this.state.images[slot] = dataUrl;
+                
+                const slotEl = document.getElementById(`slot-${slot}`);
+                const imgEl = document.getElementById(`preview-${slot}`);
+                const phEl = slotEl.querySelector('.placeholder');
+                const delBtn = slotEl.querySelector('.delete-btn');
+
+                imgEl.src = dataUrl;
+                imgEl.classList.remove('hidden');
+                phEl.classList.add('hidden');
+                slotEl.classList.add('filled', 'border-solid');
+                delBtn.classList.remove('hidden');
+
+                this.checkAllImagesCaptured();
+                this.closeCamera();
+            },
+
+            deleteImage(slotIndex) {
+                this.state.images[slotIndex] = null;
+                
+                const slotEl = document.getElementById(`slot-${slotIndex}`);
+                const imgEl = document.getElementById(`preview-${slotIndex}`);
+                const phEl = slotEl.querySelector('.placeholder');
+                const delBtn = slotEl.querySelector('.delete-btn');
+
+                imgEl.src = '';
+                imgEl.classList.add('hidden');
+                phEl.classList.remove('hidden');
+                slotEl.classList.remove('filled', 'border-solid');
+                delBtn.classList.add('hidden');
+
+                this.checkAllImagesCaptured();
+            },
+
+            checkAllImagesCaptured() {
+                const allCaptured = this.state.images.every(img => img !== null);
+                const btn = document.getElementById('analyze-btn');
+                if(allCaptured) {
+                    btn.disabled = false;
+                    btn.classList.remove('bg-slate-300');
+                    btn.classList.add('bg-theme-primary', 'shadow-lg', 'hover:bg-blue-700');
+                } else {
+                    btn.disabled = true;
+                    btn.classList.add('bg-slate-300');
+                    btn.classList.remove('bg-theme-primary', 'shadow-lg', 'hover:bg-blue-700');
+                }
+            },
+
+            async startAnalysis() {
+                this.goToStep(3);
+                
+                try {
+                    // Send 4 images to backend for ONNX analysis
+                    const response = await fetch('http://localhost:8000/api/analyze_images', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            images: this.state.images,
+                            patient_id: null
+                        })
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (!result.success) {
+                        alert('❌ การวิเคราะห์ล้มเหลว: ' + (result.error || 'Unknown error'));
+                        this.goToStep(2);
+                        return;
+                    }
+                    
+                    console.log('🎯 Analysis result:', result);
+                    
+                    // Process detection results
+                    const riskAssessment = result.risk_assessment || {};
+                    const severityStats = result.severity_stats || {};
+                    const angleResults = result.angle_results || [];
+                    
+                    // Calculate display values
+                    const riskLevel = riskAssessment.risk_level || 'Low';
+                    const riskScore = riskAssessment.risk_score || 0;
+                    const totalDetections = result.total_detections || 0;
+                    
+                    // Generate assessment text
+                    let assessment = riskAssessment.recommendation || 'ไม่พบความผิดปกติ';
+                    
+                    // Add detection details if found
+                    if (totalDetections > 0) {
+                        const classDistribution = severityStats.class_distribution || {};
+                        const detectionList = Object.entries(classDistribution).map(([cls, count]) => {
+                            const descriptions = {
+                                'cancer_inner': 'มะเร็งช่องปากด้านใน',
+                                'cancer_outer': 'มะเร็งด้านนอก',
+                                'ulcer': 'แผลในปาก',
+                                'herpes_inner': 'เริมด้านใน',
+                                'herpes_outer': 'เริมด้านนอก',
+                                'injury': 'บาดแผล',
+                                'Normal': 'ปกติ'
+                            };
+                            return `${descriptions[cls] || cls}: ${count} แห่ง`;
+                        }).join(', ');
+                        
+                        assessment += `\n\nพบ: ${detectionList}`;
+                        
+                        // Add angle-specific info
+                        const angles = ['หน้าตรง', 'แก้มซ้าย', 'แก้มขวา', 'เพดาน/ลิ้น'];
+                        angleResults.forEach((angleResult, idx) => {
+                            if (angleResult.detection_count > 0) {
+                                assessment += `\n• ${angles[idx]}: ${angleResult.detection_count} จุด`;
+                            }
+                        });
+                    }
+                    
+                    this.showResults({
+                        riskLevel: riskLevel,
+                        riskScore: riskScore,
+                        probability: Math.min(riskScore + 10, 100),
+                        irregularity: Math.max(riskScore - 15, 0),
+                        assessment: assessment,
+                        detectionResults: result
+                    });
+                    
+                } catch (error) {
+                    console.error('❌ Analysis error:', error);
+                    alert('เกิดข้อผิดพลาดในการวิเคราะห์: ' + error.message);
+                    this.goToStep(2);
+                }
+            },
+
+            showResults(data) {
+                for(let i=0; i<4; i++) {
+                    document.getElementById(`res-img-${i}`).src = this.state.images[i];
+                }
+
+                const ageSlider = document.getElementById('age-slider');
+                const ageVal = ageSlider ? ageSlider.value : '--';
+                document.getElementById('res-patient-name').innerText = `อายุ ${ageVal} ปี`;
+
+                const riskEl = document.getElementById('res-risk-level');
+                riskEl.innerText = data.riskLevel === 'High' ? 'ความเสี่ยงสูง' : (data.riskLevel === 'Medium' ? 'ความเสี่ยงปานกลาง' : 'ความเสี่ยงต่ำ');
+                riskEl.className = `text-4xl font-extrabold ${data.riskLevel === 'High' ? 'text-red-600' : (data.riskLevel === 'Medium' ? 'text-yellow-600' : 'text-green-600')}`;
+
+                document.getElementById('res-prob').innerText = data.probability + '%';
+                document.getElementById('bar-prob').style.width = data.probability + '%';
+                
+                document.getElementById('res-irreg').innerText = data.irregularity + '%';
+                document.getElementById('bar-irreg').style.width = data.irregularity + '%';
+                
+                document.getElementById('res-assessment').innerText = data.assessment;
+
+                this.goToStep(4);
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            app.init();
+        });
+    </script>
+
+    <!-- LLM Vision Analysis -->
+    <script>
+        function getPatientDataForLLM() {
+            const age = document.getElementById('age-slider') ? document.getElementById('age-slider').value : null;
+            const gender = document.getElementById('gender-select') ? document.getElementById('gender-select').value : null;
+            const tobacco = document.getElementById('tobacco-check') ? document.getElementById('tobacco-check').checked : false;
+            const alcohol = document.getElementById('alcohol-check') ? document.getElementById('alcohol-check').checked : false;
+            const betel = document.getElementById('betel-check') ? document.getElementById('betel-check').checked : false;
+
+            return {
+                patient_data: { age: age, gender: gender, country: 'Thailand' },
+                risk_factors: {
+                    tobacco_use: tobacco ? 'Yes' : 'No',
+                    alcohol_consumption: alcohol ? 'Moderate' : 'None',
+                    betel_quid_use: betel ? 'Yes' : 'No'
+                }
+            };
+        }
+
+        async function analyzeLLMVision() {
+            const panel = document.getElementById('llm-vision-panel');
+            const loading = document.getElementById('llm-vision-loading');
+            const content = document.getElementById('llm-vision-content');
+            const btn = document.getElementById('llm-vision-btn');
+
+            console.log('🔍 analyzeLLMVision called');
+
+            // Images are stored in window.multiAngleData.capturedImages (from multi_angle.js)
+            const capturedImages = window.multiAngleData && window.multiAngleData.capturedImages;
+            const primaryImage = capturedImages && capturedImages.find(img => img !== null);
+
+            console.log('   capturedImages:', capturedImages ? capturedImages.map(img => img ? 'has-image' : 'null') : 'not found');
+
+            // Check images exist
+            if (!primaryImage) {
+                panel.classList.remove('hidden');
+                content.classList.remove('hidden');
+                loading.classList.add('hidden');
+                content.innerHTML = '<div class="p-4 bg-yellow-50 border border-yellow-200 rounded-xl text-yellow-800 font-medium">⚠️ ไม่มีรูปภาพสำหรับวิเคราะห์ กรุณาถ่ายภาพก่อน</div>';
+                return;
+            }
+
+            // Show panel and loading state
+            panel.classList.remove('hidden');
+            loading.classList.remove('hidden');
+            content.classList.add('hidden');
+            content.innerHTML = '';
+            btn.disabled = true;
+            btn.classList.add('opacity-50', 'cursor-not-allowed');
+
+            // Scroll to panel
+            setTimeout(() => panel.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+            const { patient_data, risk_factors } = getPatientDataForLLM();
+
+            console.log('🔍 Sending LLM Vision request via HTTP...');
+
+            try {
+                const response = await fetch('http://localhost:8000/api/analyze_with_llm', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        image: primaryImage,
+                        patient_data: patient_data,
+                        risk_factors: risk_factors,
+                        language: window.currentLang || 'th'
+                    })
+                });
+
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const result = await response.json();
+                handleLLMVisionResult(result);
+
+            } catch (err) {
+                console.error('❌ LLM Vision fetch error:', err);
+                loading.classList.add('hidden');
+                content.classList.remove('hidden');
+                content.innerHTML = `<div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 font-medium">❌ เกิดข้อผิดพลาด: ${err.message}</div>`;
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        function handleLLMVisionResult(data) {
+            const loading = document.getElementById('llm-vision-loading');
+            const content = document.getElementById('llm-vision-content');
+            const btn = document.getElementById('llm-vision-btn');
+            const modelUsed = document.getElementById('llm-model-used');
+
+            if (loading) loading.classList.add('hidden');
+            if (content) content.classList.remove('hidden');
+            if (btn) {
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+
+            if (!data || !data.success) {
+                const errMsg = data && data.error ? data.error : 'เกิดข้อผิดพลาดในการวิเคราะห์';
+                if (content) content.innerHTML = `<div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 font-medium">❌ ${errMsg}</div>`;
+                return;
+            }
+
+            if (modelUsed && data.model_used) {
+                modelUsed.textContent = data.model_used;
+            }
+
+            // Render markdown as simple HTML
+            if (content && data.analysis) {
+                content.innerHTML = markdownToHtml(data.analysis);
+            }
+
+            console.log('✅ LLM Vision result displayed');
+        }
+
+        function markdownToHtml(md) {
+            return md
+                .replace(/^### (.+)$/gm, '<h4 class="font-bold text-indigo-800 text-base mt-4 mb-1">$1</h4>')
+                .replace(/^## (.+)$/gm, '<h3 class="font-bold text-indigo-900 text-lg mt-5 mb-2 border-b border-indigo-200 pb-1">$1</h3>')
+                .replace(/^# (.+)$/gm, '<h2 class="font-extrabold text-indigo-900 text-xl mt-4 mb-3">$1</h2>')
+                .replace(/\*\*(.+?)\*\*/g, '<strong class="font-bold text-slate-800">$1</strong>')
+                .replace(/\*(.+?)\*/g, '<em>$1</em>')
+                .replace(/^- (.+)$/gm, '<li class="ml-4 list-disc text-slate-700">$1</li>')
+                .replace(/^(\d+)\. (.+)$/gm, '<li class="ml-4 list-decimal text-slate-700">$2</li>')
+                .replace(/\n\n/g, '</p><p class="mb-2">')
+                .replace(/^(?!<[hlip])(.+)$/gm, '<p class="mb-2 text-slate-700">$1</p>');
+        }
+    </script>
+
+    <!-- UV Control Function -->
+    <script>
+        // UV Control State
+        let uvState = false;
+
+        function toggleUV() {
+            console.log('🔆 Toggling UV sterilization...');
+            
+            // Check if WebSocket is connected
+            if (!window.app || !window.app.state.wsConnected) {
+                console.error('❌ WebSocket not connected');
+                alert('⚠️ ไม่สามารถเชื่อมต่อกับระบบได้\nกรุณาตรวจสอบการเชื่อมต่อ');
+                return;
+            }
+
+            // Toggle state
+            uvState = !uvState;
+            
+            // Send command to backend
+            const success = window.app.sendWebSocketCommand('TOGGLE_UV', {
+                active: uvState
+            });
+
+            if (success) {
+                // Update UI immediately
+                updateUVButton(uvState);
+                console.log(`✅ UV ${uvState ? 'ON' : 'OFF'} command sent`);
+            } else {
+                // Revert state if send failed
+                uvState = !uvState;
+                alert('⚠️ ไม่สามารถส่งคำสั่งได้');
+            }
+        }
+
+        function updateUVButton(isActive) {
+            const btn = document.getElementById('uv-control-btn');
+            const statusText = document.getElementById('uv-status-text');
+            
+            if (!btn || !statusText) return;
+
+            if (isActive) {
+                btn.className = 'uv-btn-on flex items-center gap-2 px-4 py-2 rounded-xl font-semibold transition-all shadow-md hover:shadow-lg';
+                statusText.textContent = 'ON';
+            } else {
+                btn.className = 'uv-btn-off flex items-center gap-2 px-4 py-2 rounded-xl font-semibold transition-all shadow-md hover:shadow-lg';
+                statusText.textContent = 'OFF';
+            }
+        }
+    </script>
+
+    <!-- Fullscreen Toggle Function -->
+    <script>
+        function updateFullscreenIcons(isFullscreen) {
+            // Update both icons (header and landing page)
+            const icons = [
+                document.getElementById('fullscreen-icon'),
+                document.getElementById('fullscreen-icon-landing')
+            ];
+
+            icons.forEach(icon => {
+                if (icon) {
+                    if (isFullscreen) {
+                        icon.className = icon.className.replace('ph-arrows-out', 'ph-arrows-in');
+                    } else {
+                        icon.className = icon.className.replace('ph-arrows-in', 'ph-arrows-out');
+                    }
+                }
+            });
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                // Enter fullscreen
+                document.documentElement.requestFullscreen().then(() => {
+                    console.log('✅ Entered fullscreen mode');
+                    updateFullscreenIcons(true);
+                }).catch(err => {
+                    console.error('❌ Error entering fullscreen:', err);
+                    // Try webkit fallback for Safari
+                    if (document.documentElement.webkitRequestFullscreen) {
+                        document.documentElement.webkitRequestFullscreen();
+                        updateFullscreenIcons(true);
+                    } else {
+                        alert('ไม่สามารถเข้าโหมดเต็มจอได้\nกด F11 เพื่อเข้าโหมดเต็มจอ');
+                    }
+                });
+            } else {
+                // Exit fullscreen
+                if (document.exitFullscreen) {
+                    document.exitFullscreen().then(() => {
+                        console.log('✅ Exited fullscreen mode');
+                        updateFullscreenIcons(false);
+                    }).catch(err => {
+                        console.error('❌ Error exiting fullscreen:', err);
+                    });
+                } else if (document.webkitExitFullscreen) {
+                    // Safari fallback
+                    document.webkitExitFullscreen();
+                    updateFullscreenIcons(false);
+                }
+            }
+        }
+
+        // Listen for fullscreen changes (e.g., user presses ESC or F11)
+        document.addEventListener('fullscreenchange', () => {
+            updateFullscreenIcons(!!document.fullscreenElement);
+        });
+
+        // Webkit (Safari) fullscreen change event
+        document.addEventListener('webkitfullscreenchange', () => {
+            updateFullscreenIcons(!!document.webkitFullscreenElement);
+        });
+
+        // Support for keyboard shortcut (Ctrl+F)
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'f' && e.ctrlKey) {
+                e.preventDefault();
+                toggleFullscreen();
+            }
+        });
+
+        // Show hint on page load
+        setTimeout(() => {
+            const hint = document.createElement('div');
+            hint.className = 'fixed bottom-4 right-4 bg-black/80 text-white px-4 py-2 rounded-lg text-sm backdrop-blur z-50 animate-pulse';
+            hint.innerHTML = '💡 กด <kbd class="bg-white/20 px-2 py-1 rounded">Ctrl+F</kbd> เพื่อเต็มจอ';
+            hint.style.animation = 'fadeIn 0.5s';
+            document.body.appendChild(hint);
+
+            // Auto hide after 5 seconds
+            setTimeout(() => {
+                hint.style.opacity = '0';
+                hint.style.transition = 'opacity 0.5s';
+                setTimeout(() => hint.remove(), 500);
+            }, 5000);
+        }, 2000);
+    </script>
+
+    <!-- Mouse Drag-to-Scroll (like finger/touch) -->
+    <script>
+        (function() {
+            function enableDragScroll(el) {
+                let isDragging = false;
+                let startY = 0;
+                let startScrollTop = 0;
+                let moved = false;
+
+                el.addEventListener('mousedown', function(e) {
+                    // Ignore clicks on interactive elements
+                    if (e.target.closest('button, input, select, textarea, a, label')) return;
+                    isDragging = true;
+                    moved = false;
+                    startY = e.clientY;
+                    startScrollTop = el.scrollTop;
+                    el.style.cursor = 'grabbing';
+                    el.style.userSelect = 'none';
+                    e.preventDefault();
+                });
+
+                document.addEventListener('mousemove', function(e) {
+                    if (!isDragging) return;
+                    const dy = startY - e.clientY;
+                    if (Math.abs(dy) > 3) moved = true;
+                    el.scrollTop = startScrollTop + dy;
+                });
+
+                document.addEventListener('mouseup', function() {
+                    if (!isDragging) return;
+                    isDragging = false;
+                    el.style.cursor = '';
+                    el.style.userSelect = '';
+                });
+
+                // Block click after drag to prevent accidental taps
+                el.addEventListener('click', function(e) {
+                    if (moved) {
+                        e.stopPropagation();
+                        e.preventDefault();
+                        moved = false;
+                    }
+                }, true);
+            }
+
+            // Apply to all .custom-scroll elements (including future ones via MutationObserver)
+            function applyToAll() {
+                document.querySelectorAll('.custom-scroll').forEach(el => {
+                    if (!el.dataset.dragScroll) {
+                        el.dataset.dragScroll = '1';
+                        enableDragScroll(el);
+                    }
+                });
+            }
+
+            document.addEventListener('DOMContentLoaded', applyToAll);
+
+            // Re-apply when new elements appear (dynamic steps)
+            const observer = new MutationObserver(applyToAll);
+            document.addEventListener('DOMContentLoaded', () => {
+                observer.observe(document.body, { childList: true, subtree: true, attributeFilter: ['class'] });
+            });
+        })();
+    </script>
+
+    <!-- Language Toggle + Reset Data Module -->
+    <script>
+        // ─── Language State ───────────────────────────────────────────────────
+        window.currentLang = 'th';
+
+        function toggleLanguage() {
+            setLanguage(window.currentLang === 'th' ? 'en' : 'th');
+        }
+
+        function setLanguage(lang) {
+            window.currentLang = lang;
+            const btn = document.getElementById('lang-indicator');
+            if (btn) btn.textContent = lang === 'th' ? 'TH' : 'EN';
+
+            const t = (lang === 'th');
+
+            // Step indicators
+            const si1 = document.querySelector('#step-indicator-1 span');
+            const si2 = document.querySelector('#step-indicator-2 span');
+            const si3 = document.querySelector('#step-indicator-3 span');
+            if (si1) si1.textContent = t ? 'ข้อมูล' : 'Info';
+            if (si2) si2.textContent = t ? 'ถ่ายภาพ' : 'Capture';
+            if (si3) si3.textContent = t ? 'ผล' : 'Results';
+
+            // Step 1 - Form
+            const formH2 = document.querySelector('#step-1-form h2');
+            if (formH2) formH2.textContent = t ? 'กรอกข้อมูลเพื่อประเมินความเสี่ยง' : 'Enter Information for Risk Assessment';
+
+            const ageLabelDiv = document.querySelector('#step-1-form label.text-slate-700');
+            if (ageLabelDiv) ageLabelDiv.textContent = t ? 'อายุ' : 'Age';
+
+            const genderLbl = document.querySelector('#step-1-form label.block');
+            if (genderLbl) genderLbl.textContent = t ? 'เพศ' : 'Gender';
+
+            const riskH3 = document.querySelector('#step-1-form h3');
+            if (riskH3) riskH3.textContent = t ? 'พฤติกรรมเสี่ยง' : 'RISK BEHAVIORS';
+
+            const riskLabels = document.querySelectorAll('#step-1-form .space-y-4 > div > span');
+            if (riskLabels[0]) riskLabels[0].textContent = t ? 'สูบบุหรี่ / ยาสูบ' : 'Smoking / Tobacco';
+            if (riskLabels[1]) riskLabels[1].textContent = t ? 'ดื่มแอลกอฮอล์' : 'Alcohol Consumption';
+            if (riskLabels[2]) riskLabels[2].textContent = t ? 'เคี้ยวหมาก' : 'Betel Nut Chewing';
+
+            const nextBtnSpan = document.querySelector('#step-1-form button[type="button"] span');
+            if (nextBtnSpan) nextBtnSpan.textContent = t ? 'ถัดไป: ถ่ายภาพช่องปาก' : 'Next: Capture Images';
+
+            // Step 2 - Capture
+            const captureH2 = document.querySelector('#step-2-capture h2');
+            if (captureH2) captureH2.textContent = t ? 'ถ่ายภาพช่องปาก 4 มุมมอง' : 'Capture 4-Angle Oral Images';
+
+            const captureP = document.querySelector('#step-2-capture .text-center p');
+            if (captureP) captureP.textContent = t ? 'แตะที่ช่องว่างเพื่อเริ่มถ่ายภาพแต่ละมุม' : 'Tap each slot to start capturing';
+
+            const backBtn2 = document.querySelector('#step-2-capture button[onclick="app.goToStep(1)"]');
+            if (backBtn2) backBtn2.textContent = t ? 'ย้อนกลับ' : 'Back';
+
+            const analyzeBtn = document.getElementById('analyze-btn');
+            if (analyzeBtn) analyzeBtn.innerHTML = `<i class="ph ph-brain"></i> ${t ? 'วิเคราะห์ผล AI' : 'Analyze with AI'}`;
+
+            // Step 4 - Results
+            const resTitle = document.querySelector('#step-4-results h2');
+            if (resTitle) resTitle.textContent = t ? 'ผลการตรวจวิเคราะห์' : 'Analysis Results';
+
+            const riskLevelLbl = document.querySelector('#res-risk-level')?.previousElementSibling;
+            if (riskLevelLbl) riskLevelLbl.textContent = t ? 'ระดับความเสี่ยง' : 'RISK LEVEL';
+
+            const detailH3 = document.querySelector('#step-4-results h3.font-bold.text-lg');
+            if (detailH3) detailH3.innerHTML = `<i class="ph ph-chart-pie-slice text-blue-500"></i> ${t ? 'รายละเอียดการวิเคราะห์' : 'Analysis Details'}`;
+
+            const aiRecH3 = document.querySelector('.bg-blue-50 h3.font-bold');
+            if (aiRecH3) aiRecH3.textContent = t ? 'คำแนะนำจาก AI' : 'AI Recommendations';
+
+            const llmTitle = document.querySelector('#llm-vision-panel h3');
+            if (llmTitle) llmTitle.textContent = t ? 'ผลวิเคราะห์จาก GPT-4o Vision' : 'GPT-4o Vision Analysis';
+
+            const homeBtn = document.querySelector('[onclick="app.goToStep(0)"].bg-slate-100');
+            if (homeBtn) homeBtn.textContent = t ? 'หน้าแรก' : 'Home';
+
+            const llmBtnSpan = document.querySelector('#llm-vision-btn span');
+            if (llmBtnSpan) llmBtnSpan.textContent = t ? 'วิเคราะห์ด้วย GPT-4o Vision' : 'Analyze with GPT-4o Vision';
+
+            // Age unit in age display
+            const ageDisp = document.getElementById('age-display');
+            if (ageDisp) {
+                const val = document.getElementById('age-slider')?.value || 35;
+                ageDisp.innerHTML = val + (t ? ' <span class="text-base font-semibold text-slate-400">ปี</span>' : ' <span class="text-base font-semibold text-slate-400">yrs</span>');
+            }
+        }
+
+        // ─── Reset All Data ───────────────────────────────────────────────────
+        function resetAllData() {
+            // Clear captured images state
+            if (window.multiAngleData) {
+                window.multiAngleData.capturedImages = [null, null, null, null];
+                window.multiAngleData.analysisResult = null;
+            }
+
+            // Clear image slots in step-2-capture
+            for (let i = 0; i < 4; i++) {
+                const preview = document.getElementById(`preview-${i}`);
+                const slot = document.getElementById(`slot-${i}`);
+                const deleteBtn = slot ? slot.querySelector('.delete-btn') : null;
+                const placeholder = slot ? slot.querySelector('.placeholder') : null;
+                if (preview) { preview.src = ''; preview.classList.add('hidden'); }
+                if (slot) slot.classList.remove('filled');
+                if (deleteBtn) deleteBtn.classList.add('hidden');
+                if (placeholder) placeholder.classList.remove('hidden');
+            }
+
+            // Reset analyze button
+            const analyzeBtn = document.getElementById('analyze-btn');
+            if (analyzeBtn) {
+                analyzeBtn.disabled = true;
+                analyzeBtn.className = 'bg-slate-300 text-white px-8 py-3 rounded-2xl text-lg font-bold transition flex items-center gap-2 disabled:cursor-not-allowed';
+                const t = (window.currentLang !== 'en');
+                analyzeBtn.innerHTML = `<i class="ph ph-brain"></i> ${t ? 'วิเคราะห์ผล AI' : 'Analyze with AI'}`;
+            }
+
+            // Clear result images and canvases
+            for (let i = 0; i < 4; i++) {
+                const img = document.getElementById(`res-img-${i}`);
+                const canvas = document.getElementById(`res-canvas-${i}`);
+                const count = document.getElementById(`res-count-${i}`);
+                if (img) img.src = '';
+                if (canvas) { const ctx = canvas.getContext('2d'); ctx.clearRect(0, 0, canvas.width, canvas.height); }
+                if (count) count.textContent = 'พบ 0 จุด';
+            }
+
+            // Reset result stats
+            const resRisk = document.getElementById('res-risk-level');
+            const resProb = document.getElementById('res-prob');
+            const barProb = document.getElementById('bar-prob');
+            const resIrreg = document.getElementById('res-irreg');
+            const barIrreg = document.getElementById('bar-irreg');
+            const resAssessment = document.getElementById('res-assessment');
+            const resPatient = document.getElementById('res-patient-name');
+            if (resRisk) resRisk.textContent = '--';
+            if (resProb) resProb.textContent = '0%';
+            if (barProb) barProb.style.width = '0';
+            if (resIrreg) resIrreg.textContent = '0%';
+            if (barIrreg) barIrreg.style.width = '0';
+            if (resAssessment) resAssessment.textContent = '--';
+            if (resPatient) resPatient.textContent = '--';
+
+            // Hide and clear LLM vision panel
+            const llmPanel = document.getElementById('llm-vision-panel');
+            const llmContent = document.getElementById('llm-vision-content');
+            const llmLoading = document.getElementById('llm-vision-loading');
+            const llmBtn = document.getElementById('llm-vision-btn');
+            if (llmPanel) llmPanel.classList.add('hidden');
+            if (llmContent) { llmContent.innerHTML = ''; llmContent.classList.add('hidden'); }
+            if (llmLoading) llmLoading.classList.add('hidden');
+            if (llmBtn) { llmBtn.disabled = false; llmBtn.classList.remove('opacity-50', 'cursor-not-allowed'); }
+
+            // Reset form fields
+            const ageSlider = document.getElementById('age-slider');
+            const ageDisplay = document.getElementById('age-display');
+            const genderSelect = document.getElementById('gender-select');
+            const tobaccoCheck = document.getElementById('tobacco-check');
+            const alcoholCheck = document.getElementById('alcohol-check');
+            const betelCheck = document.getElementById('betel-check');
+            if (ageSlider) ageSlider.value = 35;
+            const t = (window.currentLang !== 'en');
+            if (ageDisplay) ageDisplay.innerHTML = t ? '35 <span class="text-base font-semibold text-slate-400">ปี</span>' : '35 <span class="text-base font-semibold text-slate-400">yrs</span>';
+            if (genderSelect) genderSelect.value = 'Male';
+            if (tobaccoCheck) tobaccoCheck.checked = false;
+            if (alcoholCheck) alcoholCheck.checked = false;
+            if (betelCheck) betelCheck.checked = false;
+
+            // Reset confidence slider
+            const confSlider = document.getElementById('confidence-slider');
+            const confValue = document.getElementById('confidence-value');
+            if (confSlider) confSlider.value = 50;
+            if (confValue) confValue.textContent = '50%';
+
+            // Reset AI detection toggle
+            const aiToggle = document.getElementById('ai-detection-toggle');
+            if (aiToggle) aiToggle.checked = true;
+
+            console.log('🔄 All data reset');
+        }
+    </script>
+
+    <!-- Main Application Logic -->
+    <script src="/static/app.js?v=20260222-4"></script>
+
+    <!-- Multi-Angle Detection Module -->
+    <script src="/static/multi_angle.js?v=20260222-4"></script>
+</body>
+</html>

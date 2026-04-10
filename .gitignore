@@ -1,0 +1,56 @@
+# Python virtual environments
+venv/
+venv311/
+venv_py311/
+.venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# IDE / Tool config
+.vscode/
+.idea/
+.claude/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Database (runtime generated)
+*.db
+
+# Node modules (if any)
+node_modules/
+
+# Byte-compiled
+*.egg-info/
+dist/
+build/
+
+# Environment variables
+.env
+.env.local
+
+# Duplicate model files at root (originals in backend/models/)
+/best.onnx
+/exp-2.pt
+
+# Test output images
+backend/test_*_comparison.jpg
+backend/test_*_ENHANCED*.jpg
+
+# Backup HTML files
+web_app/index.html.old
+web_app/index.html.old2
+web_app/index.html.backup
+web_app/index_backup.html
