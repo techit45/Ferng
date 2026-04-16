@@ -10,6 +10,16 @@ import logging
 import time
 from PIL import Image
 
+# Import configuration
+try:
+    from config import CLOUD_API_URL, CLOUD_API_KEY, CONFIDENCE_THRESHOLD, IOU_THRESHOLD, INPUT_SIZE
+except ImportError:
+    CLOUD_API_URL = "https://predict-69e09e1105bbaeed652d-dproatj77a-as.a.run.app/predict"
+    CLOUD_API_KEY = "ul_0fd5ac8b3d35fd1992e4618c92b504b78e4cb187"
+    CONFIDENCE_THRESHOLD = 0.25
+    IOU_THRESHOLD = 0.7
+    INPUT_SIZE = 640
+
 # Try to import OpenCV for NMS and image processing
 try:
     import cv2
@@ -1044,22 +1054,22 @@ class CloudAPIDetector:
 
     def __init__(
         self,
-        api_url: str = "https://predict-69a3f8031933c71a100b-dproatj77a-as.a.run.app/predict",
-        api_key: str = "ul_0fd5ac8b3d35fd1992e4618c92b504b78e4cb187",
-        conf_threshold: float = 0.25,
-        iou_threshold: float = 0.7,
-        input_size: int = 640,
+        api_url: str = None,
+        api_key: str = None,
+        conf_threshold: float = None,
+        iou_threshold: float = None,
+        input_size: int = None,
         **kwargs
     ):
         """Initialize Cloud API detector"""
         import requests
         self.requests = requests
 
-        self.api_url = api_url
-        self.api_key = api_key
-        self.conf_threshold = conf_threshold
-        self.iou_threshold = iou_threshold
-        self.input_size = input_size
+        self.api_url = api_url or CLOUD_API_URL
+        self.api_key = api_key or CLOUD_API_KEY
+        self.conf_threshold = conf_threshold if conf_threshold is not None else CONFIDENCE_THRESHOLD
+        self.iou_threshold = iou_threshold if iou_threshold is not None else IOU_THRESHOLD
+        self.input_size = input_size if input_size is not None else INPUT_SIZE
 
         logger.info("=" * 60)
         logger.info("☁️ Initializing Cloud API Detector")
@@ -1902,7 +1912,18 @@ def get_detector(
     Returns:
         Detector instance
     """
-    # Auto-detect .pt model file
+    # Try Cloud API first (when explicitly requested)
+    if use_cloud_api:
+        try:
+            logger.info("☁️ Attempting to use Cloud API detector...")
+            return CloudAPIDetector(
+                conf_threshold=conf_threshold,
+                **kwargs
+            )
+        except Exception as e:
+            logger.warning(f"⚠️ Cloud API detector failed: {e}")
+
+    # Try Ultralytics YOLO .pt (local inference)
     pt_path = model_path.replace('.tflite', '.pt').replace('.onnx', '.pt')
     if HAS_ULTRALYTICS and Path(pt_path).exists():
         try:
@@ -1914,17 +1935,6 @@ def get_detector(
             )
         except Exception as e:
             logger.warning(f"⚠️ Ultralytics detector failed: {e}")
-
-    # Try Cloud API
-    if use_cloud_api:
-        try:
-            logger.info("☁️ Attempting to use Cloud API detector...")
-            return CloudAPIDetector(
-                conf_threshold=conf_threshold,
-                **kwargs
-            )
-        except Exception as e:
-            logger.warning(f"⚠️ Cloud API detector failed: {e}")
 
     # Try TFLite
     tflite_path = model_path.replace('.pt', '.tflite').replace('.onnx', '.tflite')
